@@ -135,10 +135,6 @@ input[type=range]{accent-color:var(--red);width:100%}
 .empty span{font-size:13px;color:var(--muted);max-width:260px}
 .card.has-art .empty{display:none}
 .card:not(.has-art){box-shadow:none}
-.foil,.gloss{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s}
-.foil{mix-blend-mode:color-dodge;background:linear-gradient(115deg,transparent 25%,rgba(255,120,160,.32) calc(var(--fx,40%) - 6%),rgba(255,230,140,.42) var(--fx,40%),rgba(120,230,255,.36) calc(var(--fx,40%) + 6%),rgba(190,140,255,.28) calc(var(--fx,40%) + 12%),transparent calc(var(--fx,40%) + 24%))}
-.gloss{mix-blend-mode:soft-light;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.85),transparent 45%)}
-.card.lit .foil{opacity:.8}.card.lit .gloss{opacity:.75}
 
 .loading{position:absolute;inset:0;border-radius:inherit;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   background:rgba(9,9,11,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:center;padding:24px;overflow:hidden}
@@ -222,7 +218,7 @@ input[type=range]{accent-color:var(--red);width:100%}
         <label class="f">Nummer<input type="number" id="num" value="10" min="0" max="99"></label>
       </div>
       <div class="row" style="margin-top:10px">
-        <label class="f">Lag<input type="text" id="team" value="P13" maxlength="12"></label>
+        <label class="f">Lag<input type="text" id="team" value="P2019" placeholder="P2019" maxlength="12"></label>
         <label class="f">Säsong<input type="text" id="season" value="2026/27" maxlength="9"></label>
       </div>
     </section>
@@ -241,8 +237,8 @@ input[type=range]{accent-color:var(--red);width:100%}
         <div class="card" id="card">
           <img class="art" id="cardImg" alt="Spelarkortet" hidden>
           <div class="empty" id="empty"><img src="/crest.png" alt=""><b>Kortet skapas här</b><span>Välj ett foto, fyll i uppgifterna och tryck Skapa kort. Hela kortet genereras av AI.</span></div>
-          <div class="foil"></div><div class="gloss"></div>
-          <div class="loading" aria-live="polite"><div class="spinner"></div><b id="loadText">Skapar bilden</b><span>Hela kortet designas av AI, tar oftast 15 till 40 sekunder</span></div>
+          
+          <div class="loading" aria-live="polite"><div class="spinner"></div><b id="loadText">Skapar bilden</b><span>Kortet designas och ansiktet finjusteras, tar oftast 30 till 70 sekunder</span></div>
         </div>
       </div>
     </div>
@@ -312,6 +308,7 @@ input[type=range]{accent-color:var(--red);width:100%}
   function boot(){
     if (booted) return; booted=true;
     buildStats();
+    const cr=new Image(); cr.onload=()=>{ S.crest=cr; }; cr.src="/crest.png";
     Promise.all([document.fonts.load('800 100px "Barlow Condensed"'),document.fonts.load('italic 800 100px "Barlow Condensed"'),document.fonts.load('500 40px "Barlow Condensed"')]).finally(draw);
     try{ const probe=new File([new Blob(["x"],{type:"image/png"})],"x.png",{type:"image/png"}); if(navigator.canShare&&navigator.canShare({files:[probe]})) $("btnShare").hidden=false; }catch(e){}
     draw(); loadQuota();
@@ -363,11 +360,11 @@ input[type=range]{accent-color:var(--red);width:100%}
     if (!file || !/^image\//.test(file.type)) { toast("Välj en bildfil, till exempel JPG eller PNG.","bad"); return; }
     const url=URL.createObjectURL(file), im=new Image();
     im.onload=()=>{
-      // Skala ner till max 1024 px för snabbare och billigare AI-anrop
-      const k=Math.min(1,1024/Math.max(im.naturalWidth,im.naturalHeight));
+      // Max 1600 px: tillräckligt med detaljer i ansiktet för hög likhet
+      const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
       const c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k);
       c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-      const dataUrl=c.toDataURL("image/jpeg",.9);
+      const dataUrl=c.toDataURL("image/jpeg",.92);
       S.photo=dataUrl; S.photoB64=dataUrl.split(",")[1]; S.photoMime="image/jpeg";
       S.tries=MAX_TRIES; updateTries();
       const t=$("thumb"); t.textContent=""; const i=new Image(); i.src=dataUrl; i.alt=""; t.append(i);
@@ -389,7 +386,7 @@ input[type=range]{accent-color:var(--red);width:100%}
   $("drop").addEventListener("drop",e=>prepare(e.dataTransfer.files[0]));
 
   /* ---------- Generering ---------- */
-  const STEPS=["Läser av fotot","Klär på matchstället","Fotar uttrycken","Designar kortet","Lägger på statistiken"];
+  const STEPS=["Läser av fotot","Klär på matchstället","Designar kortet","Finjusterar ansiktet","Matchar ansiktet mot fotot","Lägger på statistiken"];
   function updateTries(){
     $("attempts").textContent = S.tries>0 ? `${S.tries} av ${MAX_TRIES} försök kvar för det här fotot` : "Inga försök kvar. Välj ett nytt foto.";
     $("genLabel").textContent = S.ai ? "Skapa igen" : "Skapa kort";
@@ -420,6 +417,8 @@ input[type=range]{accent-color:var(--red);width:100%}
       await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ S.ai=im; res(); }; im.onerror=rej; im.src=`data:${data.mime};base64,${data.image}`; });
       await document.fonts.load('800 60px "Barlow Condensed"').catch(()=>{});
       S.statsUsed=labels().map((l,i)=>({label:l,value:S.stats[i]}));
+      S.teamUsed=$("team").value.trim(); S.seasonUsed=$("season").value.trim();
+      S.ovrUsed=overall(); S.posUsed=$("pos").selectedOptions[0].textContent.toUpperCase();
       S.card=compose();
       const ci=$("cardImg"); ci.src=S.card.toDataURL("image/png"); ci.hidden=false; $("card").classList.add("has-art");
       draw(); setExports(true);
@@ -461,6 +460,56 @@ input[type=range]{accent-color:var(--red);width:100%}
     });
     c.restore();
   }
+  /* ---------- Betygssköld och klubbmärke i de övre hörnen ---------- */
+  function drawCorners(c, W, H, overall, posLabel, crest){
+    const m=W*0.07;
+    // Sköld uppe till vänster
+    const bw=W*0.2, bh=bw*1.18, bx=m, by=m;
+    const shield=()=>{ c.beginPath(); const r=bw*0.14;
+      c.moveTo(bx+r,by); c.lineTo(bx+bw-r,by); c.quadraticCurveTo(bx+bw,by,bx+bw,by+r);
+      c.lineTo(bx+bw,by+bh*0.66); c.quadraticCurveTo(bx+bw,by+bh*0.82,bx+bw/2,by+bh);
+      c.quadraticCurveTo(bx,by+bh*0.82,bx,by+bh*0.66); c.lineTo(bx,by+r); c.quadraticCurveTo(bx,by,bx+r,by); c.closePath(); };
+    c.save();
+    c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.03; c.shadowOffsetY=W*0.008;
+    const g=c.createLinearGradient(bx,by,bx+bw,by+bh); g.addColorStop(0,"#FFF1BC"); g.addColorStop(.35,"#E9C766"); g.addColorStop(.7,"#B8892E"); g.addColorStop(1,"#7A5A18");
+    shield(); c.fillStyle=g; c.fill();
+    c.shadowColor="transparent";
+    // glansrand
+    c.save(); shield(); c.clip(); const gl=c.createLinearGradient(0,by,0,by+bh*0.5); gl.addColorStop(0,"rgba(255,255,255,.55)"); gl.addColorStop(1,"rgba(255,255,255,0)");
+    c.fillStyle=gl; c.fillRect(bx,by,bw,bh*0.45); c.restore();
+    c.lineWidth=Math.max(2,W*0.004); c.strokeStyle="rgba(60,40,8,.65)"; shield(); c.stroke();
+    // inre linje
+    c.save(); c.translate(bx+bw/2,by+bh/2); c.scale(.86,.88); c.translate(-(bx+bw/2),-(by+bh/2));
+    c.lineWidth=Math.max(1,W*0.002); c.strokeStyle="rgba(255,248,220,.8)"; shield(); c.stroke(); c.restore();
+    c.fillStyle="#2B1D06"; c.textAlign="center"; c.textBaseline="alphabetic";
+    c.font=`800 ${Math.round(bw*0.56)}px "Barlow Condensed"`; c.fillText(String(overall),bx+bw/2,by+bh*0.56);
+    c.font=`700 ${Math.round(bw*0.135)}px "Barlow Condensed"`;
+    if ("letterSpacing" in c) c.letterSpacing=`${Math.round(bw*0.01)}px`;
+    c.fillText(posLabel,bx+bw/2,by+bh*0.74);
+    if ("letterSpacing" in c) c.letterSpacing="0px";
+    c.restore();
+    // Klubbmärke uppe till höger
+    if (crest){ const cs=W*0.25; c.save(); c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.03; c.shadowOffsetY=W*0.008;
+      c.drawImage(crest,W-m-cs+W*0.01,m-W*0.01,cs,cs); c.restore(); }
+  }
+  /* ---------- Lag och säsong till höger, i linje med efternamnet ---------- */
+  function drawTeam(c, W, H, team, season){
+    if (!team && !season) return;
+    const x=W-W*0.085, base=H*0.78;
+    c.save(); c.textAlign="right"; c.textBaseline="alphabetic";
+    c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.02;
+    if (team){
+      const g=c.createLinearGradient(0,base-W*0.09,0,base); g.addColorStop(0,"#FFFFFF"); g.addColorStop(1,"#F3D99A");
+      c.fillStyle=g; c.font=`800 ${Math.round(W*0.1)}px "Barlow Condensed"`; c.fillText(team.toUpperCase(),x,base);
+    }
+    if (season){
+      c.fillStyle="#E7C46A"; c.font=`700 ${Math.round(W*0.036)}px "Barlow Condensed"`;
+      if ("letterSpacing" in c) c.letterSpacing=`${Math.round(W*0.004)}px`;
+      c.fillText(("Säsong "+season).toUpperCase(),x,team?base-W*0.1:base);
+      if ("letterSpacing" in c) c.letterSpacing="0px";
+    }
+    c.restore();
+  }
   /* ---------- Jämn guldram runt hela kortet ---------- */
   function drawFrame(c, W, H){
     const t=Math.round(W*0.034), R=W*0.05, ri=R*0.6;
@@ -493,7 +542,7 @@ input[type=range]{accent-color:var(--red);width:100%}
     if (e.pointerType!=="mouse"||matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const r=card.getBoundingClientRect(), x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
     card.classList.add("lit"); card.style.transform=`rotateY(${(x-.5)*14}deg) rotateX(${(.5-y)*12}deg)`;
-    card.style.setProperty("--fx",x*100+"%"); card.style.setProperty("--mx",x*100+"%"); card.style.setProperty("--my",y*100+"%");
+    
   });
   card.addEventListener("pointerleave",()=>{ card.style.transform=""; card.classList.remove("lit"); });
 
@@ -533,6 +582,8 @@ input[type=range]{accent-color:var(--red);width:100%}
     x.drawImage(S.ai,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,c.width,c.height);
     x.restore();
     drawStats(x,c.width,c.height,S.statsUsed);
+    drawCorners(x,c.width,c.height,S.ovrUsed,S.posUsed,S.crest);
+    drawTeam(x,c.width,c.height,S.teamUsed,S.seasonUsed);
     drawFrame(x,c.width,c.height);
     return c;
   }
