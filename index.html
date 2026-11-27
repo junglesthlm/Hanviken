@@ -46,7 +46,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .powered{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:999px;transition:border-color .15s,color .15s}
 .powered:hover{border-color:var(--line2);color:var(--text)}
 .powered img{height:22px;width:auto;display:block}
-footer{display:flex;justify-content:center;padding:28px 16px 40px;border-top:1px solid var(--line);margin-top:24px}
+footer{display:flex;flex-direction:column;align-items:center;gap:18px;padding:28px 16px 40px;border-top:1px solid var(--line);margin-top:24px}
+.legal{max-width:640px;margin:0;font-size:12.5px;line-height:1.6;color:var(--faint);text-align:center}
+.legal b{color:var(--muted);font-weight:500}
 
 /* Inloggning */
 #login{min-height:calc(100vh - 140px);display:grid;place-items:center;padding:24px}
@@ -264,7 +266,9 @@ input[type=range]{accent-color:var(--red);width:100%}
   <button class="btn red big" id="btnGenM" type="button">Skapa kort</button>
 </div>
 
-<footer><a class="powered" href="https://jungledesign.co" target="_blank" rel="noopener">Powered by <img src="/jungle-logo.png" alt="Jungle"></a></footer>
+<footer>
+  <p class="legal"><b>Om AI och personuppgifter.</b> Korten skapas med Google Gemini. När du skapar ett kort skickas fotot till Google för att generera bilden. Vi sparar inga foton eller kort, men vi kan inte garantera hur Google hanterar bilder och personuppgifter och kan därför inte säkerställa att behandlingen uppfyller GDPR. Ladda bara upp foton som du har rätt att använda, och för barn endast med målsmans godkännande.</p>
+  <a class="powered" href="https://jungledesign.co" target="_blank" rel="noopener">Powered by <img src="/jungle-logo.png" alt="Jungle"></a></footer>
 
 <div id="cam" role="dialog" aria-modal="true" aria-label="Kamera">
   <div class="cam-view"><video id="video" playsinline muted></video><div class="count" id="count"></div></div>
