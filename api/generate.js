@@ -3,6 +3,8 @@ import { CREST_B64 } from "./_crest.js";
 import { quotaConfigured, reserve, release } from "./_quota.js";
 
 export const config = { maxDuration: 120 };
+// Namnet skickas aldrig till AI:n, sidan ritar det själv.
+export const PROMPT_HAS_NAMES = false;
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-image";
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
@@ -43,16 +45,14 @@ function prompt(pl) {
     "IDENTITY IS THE MOST IMPORTANT RULE. Image 1 is a real photograph of the player and must be used as the exact reference for the person. Reproduce this exact child as faithfully as possible in every depiction on the card: the same face shape, eyes, eye colour, eyebrows, nose, mouth, teeth, ears, freckles or marks, skin tone, hair colour, hair length and hairstyle, and the same age and body build. Do not beautify, idealise, age up, slim down or change any facial feature, and do not replace the child with a generic or similar-looking person. Family and teammates must instantly recognise exactly who it is.",
     "KIT: Hanvikens SK home kit by adidas: red short-sleeve football shirt with the three white adidas stripes on the shoulders, white sleeve cuffs and white collar trim, a small adidas performance logo on the right chest, and the club crest from Image 2 reproduced accurately on the left chest. Red adidas shorts with white trim and three white stripes, white socks, football boots.",
     `NUMBER ON KIT: the shirt number "${pl.num}" in white on the front of the shirt below the chest, and small on the left leg of the shorts.`,
-    "COMPOSITION: in the foreground and centre, the player in full colour, full body from head to boots, in a strong confident pose, sharply lit with a rim light. The face looks toward the camera and is clearly visible. Behind the player, two large atmospheric portraits of the same child rendered in a dark red duotone, partly blending into the background: on the left a side profile with a passionate goal-celebration shout, on the right a focused, determined look into the camera. Place both portraits lower on the card: the top of their heads at about 20 to 24 percent from the top edge, so the top corners stay free. The portraits must clearly be the same child as Image 1.",
+    "COMPOSITION: in the foreground and centre, the player in full colour, full body from head to boots, in a strong, confident pose with visible joy: a warm, natural happy smile and bright eyes, proud and relaxed, sharply lit with a rim light. The player is large: the top of the head at about 22 percent from the top edge and the boots at about 83 percent, so the full body fills about 61 percent of the image height. The face looks toward the camera and is clearly visible. Behind the player, two large atmospheric portraits of the same child rendered in a dark red duotone, partly blending into the background: on the left a side profile with a passionate goal-celebration shout, on the right a focused, determined look into the camera. The portraits are moderately sized, each head about 30 percent of the image width, and placed clearly lower on the card: the top of their heads at about 27 percent from the top edge, with their faces at the same height as the player's chest. Nothing of the portraits may reach into the top 24 percent of the image, which stays plain dark background. The portraits are large close-ups, so they are where the likeness shows the most: each must show exactly the face from Image 1, with the same face shape, eyes, eyebrows, nose, mouth, ears, freckles and hair, only with a different expression and the duotone colouring. They must look like portraits taken of the same child on the same day, not like a different or generic child.",
     "BACKGROUND: very dark, near-black with deep crimson tones and subtle patterns: fine diagonal pinstripes, halftone dots and rough painted brush textures, faint gold glitter sparkles, a soft spotlight glow behind the player.",
-    "GRAPHIC ELEMENTS AND TEXT, spelled exactly as written inside the quotes and nothing else:",
-    "TOP CORNERS: the top-left and top-right corners, each about 30 percent of the width and 22 percent of the height, must be plain dark background with no faces, text or graphics, because a rating badge and the club crest are added there afterwards.",
-    `Left side above the name: the shirt number "${pl.num}" as a large elegant outlined number graphic, with a thin white line under it.`,
-    `Lower left: the first name "${pl.first}" in a refined serif, and below it the last name "${pl.last}" large and bold, with the baseline of the last name at about 78 percent from the top edge.`,
+    "TOP CORNERS: the top-left and top-right corners, each about 26 percent of the width and 24 percent of the height, must be plain dark background with no faces, text or graphics, because a rating badge and the club crest are added there afterwards.",
+    "LOWER LEFT: the area on the left side between 50 and 82 percent from the top, about 34 percent of the width, must be plain dark background with no text or graphics, because the number, position and name are added there afterwards.",
     "LOWER RIGHT: the area on the right side between 66 and 82 percent from the top, about 32 percent of the width, must be plain dark background with no text or graphics, because the team and season are added there afterwards.",
     "BOTTOM AREA: keep the bottom 17 percent of the image as a calm, dark, softly lit area with no text, no numbers and no graphics, because a stats bar will be placed there afterwards. The player's boots may stand just above this area.",
     "EDGES: no border, no frame and no rounded corners. The dark background must run all the way to every edge of the image, because an even gold frame is added afterwards. Keep about 7 percent margin on all four sides free of text and important details.",
-    "Do not add any other text, letters, numbers, watermarks or logos than those listed. Wholesome and age-appropriate.",
+    "NO TEXT: do not write any name, word, letter, number, rating, stat, label, watermark or logo anywhere in the image. The only exceptions are the crest, the adidas logos and the shirt number on the kit itself. All other text is added afterwards. Wholesome and age-appropriate.",
   ].join(" ");
 }
 
@@ -117,7 +117,7 @@ export default async function handler(req, res) {
 const FACE_PROMPT = [
   "Edit Image A. Replace the face and hair of the child in every depiction on the card, the full-colour player and both large background portraits, with the exact real face and hair of the child in Image B.",
   "Match Image B precisely: face shape, jawline, cheeks, eyes and eye colour, eyelids, eyebrows, nose, lips, teeth, ears, skin tone and texture, freckles or marks, hair colour, hair texture, hair length, fringe and parting. Same age.",
-  "Adapt only the head angle, expression and lighting to each depiction so that it blends naturally: the background portraits keep their dark red duotone and their expressions, the shouting profile and the determined look.",
+  "Give the two large background portraits extra care, since they are the biggest faces on the card: they must be unmistakably the child from Image B. Adapt only the head angle, expression and lighting to each depiction so that it blends naturally: the background portraits keep their dark red duotone and their expressions, the shouting profile and the determined look.",
   "Do not beautify or idealise. Do not change anything else: keep the background, kit, crest, number, pose, body, all text and graphics, the layout and the image size exactly as in Image A.",
 ].join(" ");
 
