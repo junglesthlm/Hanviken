@@ -19,8 +19,12 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
+export const passwordConfigured = () => Boolean((process.env.SITE_PASSWORD || "").trim());
+export const secretConfigured = () => (process.env.SESSION_SECRET || "").length >= 24;
+
+// Tål mellanslag före och efter, både i fältet och i Vercel
 export function checkPassword(input) {
-  const pw = process.env.SITE_PASSWORD;
+  const pw = (process.env.SITE_PASSWORD || "").trim();
   if (!pw) return false;
   return safeEqual(String(input || "").trim(), pw);
 }
