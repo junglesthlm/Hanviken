@@ -467,6 +467,16 @@ input[type=range]{accent-color:var(--red);width:100%}
     });
   }
 
+  // Mjuk mörk ton bakom namn- och lagytan, för läsbarhet och så att ingen AI-text syns igenom
+  function shadeTextZone(c, W, H){
+    [[W*0.13,H*0.705],[W*0.87,H*0.74]].forEach(([cx,cy])=>{
+      c.save(); c.translate(cx,cy); c.scale(1,1.15);
+      const R=W*0.29, g=c.createRadialGradient(0,0,0,0,0,R);
+      g.addColorStop(0,"rgba(5,3,4,.78)"); g.addColorStop(.6,"rgba(5,3,4,.5)"); g.addColorStop(1,"rgba(5,3,4,0)");
+      c.fillStyle=g; c.fillRect(-R,-R,R*2,R*2); c.restore();
+    });
+  }
+
   // Emblem uppe till vänster: konturerad sköld, betyget i Bodoni
   function drawCorners(c, W, H, overall, _pos, crest){
     const m=W*0.085, bw=W*0.13, bh=bw*1.2, bx=m, by=m*0.95;
@@ -477,8 +487,8 @@ input[type=range]{accent-color:var(--red);width:100%}
     c.lineWidth=Math.max(1.5,W*0.0026); c.strokeStyle=champ(c,bx,by,bx+bw,by+bh); shield(1); c.stroke();
     c.lineWidth=Math.max(1,W*0.0012); c.strokeStyle="rgba(201,169,110,.55)"; shield(0.84); c.stroke();
     c.textAlign="center"; c.textBaseline="alphabetic";
-    c.fillStyle=champ(c,0,by+bh*0.15,0,by+bh*0.62); c.font=`400 ${Math.round(bw*0.54)}px ${SERIF}`; c.fillText(String(overall),bx+bw/2,by+bh*0.6);
-    c.fillStyle=CHAMP; c.font=`600 ${Math.round(bw*0.11)}px ${SANS}`; spaced(c,bw*0.04); c.fillText("TOTAL",bx+bw/2+bw*0.02,by+bh*0.76); spaced(c,0);
+    c.fillStyle=champ(c,0,by+bh*0.1,0,by+bh*0.55); c.font=`400 ${Math.round(bw*0.54)}px ${SERIF}`; c.fillText(String(overall),bx+bw/2,by+bh*0.53);
+    c.fillStyle=CHAMP; c.font=`600 ${Math.round(bw*0.11)}px ${SANS}`; spaced(c,bw*0.04); c.fillText("TOTAL",bx+bw/2+bw*0.02,by+bh*0.72); spaced(c,0);
     c.restore();
     if (crest){ const cs=W*0.2; c.save(); c.shadowColor="rgba(0,0,0,.55)"; c.shadowBlur=W*0.02; c.shadowOffsetY=W*0.006;
       const iw=crest.naturalWidth||1, ih=crest.naturalHeight||1, k=Math.min(cs/iw,cs/ih), dw=iw*k, dh=ih*k;
@@ -573,6 +583,7 @@ input[type=range]{accent-color:var(--red);width:100%}
     x.save(); x.beginPath(); rrSub(x,0,0,c.width,c.height,c.width*0.05); x.clip();
     x.drawImage(S.ai,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,c.width,c.height);
     shadeCorners(x,c.width,c.height);
+    shadeTextZone(x,c.width,c.height);
     x.restore();
     drawStats(x,c.width,c.height,S.statsUsed);
     drawCorners(x,c.width,c.height,S.ovrUsed,S.posUsed,S.crest);
