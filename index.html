@@ -600,7 +600,7 @@ input[type=range]{accent-color:var(--red);width:100%}
   const blobOf=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
   function fname(ext){
     const n=[$("first").value,$("last").value].join("-").toLowerCase().replace(/[åä]/g,"a").replace(/ö/g,"o").replace(/[^a-z0-9-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
-    return `hanviken-spelarkort-${n||"spelare"}-${$("num").value||"0"}.${ext}`;
+    return `hanviken-spelarkort-${n||"spelare"}-${$("num").value||"0"}-by-jungledesign.${ext}`;
   }
   async function makeFile(fmt){
     const c=exportCanvas();
@@ -617,7 +617,7 @@ input[type=range]{accent-color:var(--red);width:100%}
     toast("Kortet är sparat.","ok");
   }));
   $("btnShare").onclick=async()=>{
-    try{ const f=new File([await makeFile("png")],fname("png"),{type:"image/png"}); await navigator.share({files:[f],title:"Spelarkort"}); }
+    try{ const f=new File([await makeFile("png")],fname("png"),{type:"image/png"}); await navigator.share({files:[f],title:"Spelarkort by Jungle Design"}); }
     catch(err){ if(err?.name!=="AbortError") toast("Delning stöds inte här. Spara kortet och bifoga det i mailet.",""); }
   };
 
