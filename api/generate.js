@@ -9,29 +9,50 @@ const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODE
 const MAX_B64 = 6_000_000;
 const MIMES = ["image/jpeg", "image/png", "image/webp"];
 
-const POSES = {
-  stand: "a confident standing pose, hands on hips or arms relaxed, a natural slight smile, looking into the camera",
-  action: "a dynamic dribbling action with a football at the feet, mid-stride, focused expression",
-  celebrate: "a joyful goal celebration, arms spread wide, big smile",
-};
+const POS = { MV: "MÅLVAKT", B: "BACK", MF: "MITTFÄLT", A: "ANFALLARE" };
 
-const SCENES = {
-  arena: "a floodlit football stadium at dusk, softly blurred stands, warm rim light from behind, a light haze in the air",
-  studio: "a dark photo studio with deep red background light and a crisp red rim light on the player",
-  pitch: "a green grass pitch on a bright day, softly blurred trees and goal in the background",
-};
+// Bara bokstäver, siffror, mellanslag och bindestreck, så att fälten inte kan bära instruktioner.
+function clean(v, max) {
+  return String(v ?? "").normalize("NFC").replace(/[^\p{L}\p{N} \-\/]/gu, "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+const clamp = (n) => Math.max(1, Math.min(99, Math.round(Number(n) || 50)));
 
-function prompt(pose, scene) {
+function readPlayer(p = {}) {
+  const stats = (Array.isArray(p.stats) ? p.stats : []).slice(0, 4).map((s) => ({
+    label: clean(s?.label, 12).toUpperCase() || "STAT",
+    value: clamp(s?.value),
+  }));
+  while (stats.length < 4) stats.push({ label: "STAT", value: 50 });
+  return {
+    first: clean(p.first, 18) || "Spelare",
+    last: clean(p.last, 20).toUpperCase() || "HANVIKEN",
+    num: String(Math.max(0, Math.min(99, parseInt(p.num, 10) || 0))),
+    pos: POS[p.pos] || "SPELARE",
+    team: clean(p.team, 12),
+    season: clean(p.season, 9),
+    stats,
+    overall: clamp(p.overall ?? stats.reduce((a, s) => a + s.value, 0) / stats.length),
+  };
+}
+
+function prompt(pl) {
+  const statLines = pl.stats.map((s) => `"${s.label}" with the value "${s.value}"`).join(", ");
   return [
-    "Create a photorealistic, full-body sports trading-card photograph of the young football player shown in Image 1.",
-    "Identity is the top priority: keep the face, facial features, hair, skin tone, body proportions and age exactly as in Image 1. It must clearly be the same child.",
-    "Dress the player in the club home kit: a red short-sleeve football shirt with white trim on the sleeves and collar, the club crest from Image 2 small on the left chest, red shorts with white trim, white socks and football boots.",
-    "If the player in Image 1 already wears this red kit, keep the clothing exactly as it is.",
-    `Pose: ${POSES[pose] || POSES.stand}.`,
-    `Setting: ${SCENES[scene] || SCENES.arena}.`,
-    "Framing: the whole body is visible from the top of the head to the boots, player centred, a small margin above the head and below the feet, camera at hip height, shallow depth of field.",
-    "Style: professional sports photography, natural skin texture, crisp fabric detail, realistic light and shadows.",
-    "Wholesome and age-appropriate. No text, letters, numbers, watermarks, frames or other logos anywhere in the image.",
+    "Design a complete, premium football trading card as one finished vertical image, featuring the young player from Image 1. Super realistic, high-end, glossy, like a limited-edition collector card.",
+    "IDENTITY: keep the face, facial features, hair, skin tone, body proportions and age exactly as in Image 1 in every depiction. It must clearly be the same child.",
+    "KIT: Hanvikens SK home kit by adidas: red short-sleeve football shirt with the three white adidas stripes on the shoulders, white sleeve cuffs and white collar trim, a small adidas performance logo on the right chest, and the club crest from Image 2 reproduced accurately on the left chest. Red adidas shorts with white trim and three white stripes, white socks, football boots.",
+    `NUMBER ON KIT: the shirt number "${pl.num}" in white on the front of the shirt below the chest, and small on the left leg of the shorts.`,
+    "COMPOSITION: in the foreground and centre, the player in full colour, full body from head to boots, in a strong confident pose, sharply lit with a rim light. Behind the player, two large atmospheric portraits of the same child rendered in a dark red duotone, partly blending into the background: on the upper left a side profile with a passionate goal-celebration shout, on the right a focused, determined look into the camera. The portraits must clearly be the same child as Image 1.",
+    "BACKGROUND: very dark, near-black with deep crimson tones and subtle patterns: fine diagonal pinstripes, halftone dots and rough painted brush textures, faint gold glitter sparkles, a soft spotlight glow behind the player.",
+    "GRAPHIC ELEMENTS AND TEXT, spelled exactly as written inside the quotes and nothing else:",
+    `Top left: a gold badge with the overall rating "${pl.overall}" large and "${pl.pos}" small below it.`,
+    "Top right: the club crest from Image 2.",
+    `Left side above the name: the shirt number "${pl.num}" as a large elegant outlined number graphic, with a thin white line under it.`,
+    `Lower left: the first name "${pl.first}" in a refined serif, and below it the last name "${pl.last}" large and bold.`,
+    `Bottom: a sleek dark glass stats bar with four stats in a row, each with a large number and a small label: ${statLines}.`,
+    `Bottom edge, very small: "HANVIKENS SK" on the left${pl.team || pl.season ? ` and "${[pl.team, pl.season].filter(Boolean).join(" ")}" on the right` : ""}.`,
+    "A thin gold foil border around the whole card with rounded corners. Keep about 6 percent margin on the left and right sides free of text, since the card may be trimmed slightly.",
+    "Do not add any other text, letters, numbers, watermarks or logos than those listed. Wholesome and age-appropriate.",
   ].join(" ");
 }
 
@@ -41,7 +62,8 @@ export default async function handler(req, res) {
   if (!isAuthed(req)) return res.status(401).json({ error: "Du har loggats ut. Logga in igen." });
   if (!process.env.GEMINI_API_KEY) return res.status(500).json({ error: "GEMINI_API_KEY saknas i Vercel." });
 
-  const { photo, mime = "image/jpeg", pose = "stand", scene = "arena" } = req.body || {};
+  const { photo, mime = "image/jpeg", player } = req.body || {};
+  const pl = readPlayer(player);
   if (typeof photo !== "string" || !photo.length || photo.length > MAX_B64 || !MIMES.includes(mime)) {
     return res.status(400).json({ error: "Bilden saknas eller är för stor. Välj en JPG eller PNG under 4 MB." });
   }
@@ -63,7 +85,7 @@ export default async function handler(req, res) {
     contents: [{
       role: "user",
       parts: [
-        { text: prompt(pose, scene) },
+        { text: prompt(pl) },
         { text: "Image 1, the player:" },
         { inlineData: { mimeType: mime, data: photo } },
         { text: "Image 2, the club crest:" },
