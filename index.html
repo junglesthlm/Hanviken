@@ -23,6 +23,8 @@
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --r:14px;
 }
+:where([hidden]){display:none!important}
+[hidden]{display:none!important}
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *,*::before,*::after{box-sizing:inherit}
 html,body{margin:0}
@@ -56,7 +58,29 @@ footer{display:flex;justify-content:center;padding:28px 16px 40px;border-top:1px
 
 /* App */
 main{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:clamp(20px,3vw,44px);padding:clamp(16px,3vw,32px) clamp(16px,4vw,40px);max-width:1320px;margin:0 auto}
-@media (max-width:900px){main{grid-template-columns:1fr}.stage{order:-1}}
+@media (max-width:900px){
+  main{grid-template-columns:1fr;padding-bottom:120px}
+  .stage{position:static;padding-top:8px}
+  .halo,.actions{width:100%}
+  .actions #btnGen{display:none}
+  input[type=text],input[type=number],input[type=password],select{font-size:16px}
+  .brand span{display:none}
+  .powered{padding:5px 9px}
+  .powered .pw-text{display:none}
+  footer{padding-bottom:110px}
+}
+.mbar{display:none}
+@media (max-width:900px){
+  .mbar{display:flex;align-items:center;gap:12px;position:fixed;left:0;right:0;bottom:0;z-index:30;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+    background:rgba(9,9,11,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  .mbar .mq{flex:1;font-size:12.5px;color:var(--muted);line-height:1.3}
+  .mbar .mq b{color:var(--text);font-weight:600}
+  .mbar .btn{flex:none;min-width:150px}
+}
+.logout{background:none;border:0;color:var(--muted);font-size:12.5px;cursor:pointer;padding:6px 8px;border-radius:8px}
+.logout:hover{color:var(--text)}
+.top-right{display:flex;align-items:center;gap:6px}
 .panel{display:flex;flex-direction:column;gap:12px}
 .step{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:18px}
 .step h2{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;margin:0 0 14px;letter-spacing:-.01em}
@@ -97,7 +121,7 @@ input[type=range]{accent-color:var(--red);width:100%}
 
 /* Scen */
 .stage{position:sticky;top:84px;align-self:start;display:flex;flex-direction:column;align-items:center;gap:16px}
-@media (max-width:900px){.stage{position:static}}
+
 .halo{position:relative;width:min(440px,92vw)}
 .halo::before{content:"";position:absolute;inset:8% -12% -4%;background:radial-gradient(closest-side,rgba(228,2,44,.38),transparent);filter:blur(30px);z-index:0;pointer-events:none}
 .card-wrap{perspective:1400px;position:relative;z-index:1}
@@ -145,7 +169,10 @@ input[type=range]{accent-color:var(--red);width:100%}
 
 <header class="top">
   <div class="brand"><img src="/crest.png" alt=""><div><b>Spelarkort</b><span>Hanvikens SK, Tyresö</span></div></div>
-  <a class="powered" href="https://jungledesign.co" target="_blank" rel="noopener">Powered by <img src="/jungle-logo.png" alt="Jungle"></a>
+  <div class="top-right">
+    <button class="logout" id="btnLogout" type="button" hidden>Logga ut</button>
+    <a class="powered" href="https://jungledesign.co" target="_blank" rel="noopener"><span class="pw-text">Powered by</span> <img src="/jungle-logo.png" alt="Powered by Jungle"></a>
+  </div>
 </header>
 
 <section id="login" hidden>
@@ -249,6 +276,11 @@ input[type=range]{accent-color:var(--red);width:100%}
   </div>
 </main>
 
+<div class="mbar" id="mbar" hidden>
+  <div class="mq" id="mq">Välj ett foto och fyll i uppgifterna</div>
+  <button class="btn red big" id="btnGenM" type="button">Skapa kort</button>
+</div>
+
 <footer><a class="powered" href="https://jungledesign.co" target="_blank" rel="noopener">Powered by <img src="/jungle-logo.png" alt="Jungle"></a></footer>
 
 <div id="cam" role="dialog" aria-modal="true" aria-label="Kamera">
@@ -277,8 +309,12 @@ input[type=range]{accent-color:var(--red);width:100%}
     try { const r = await fetch("/api/session", {credentials:"same-origin"}); r.ok ? showApp() : showLogin(); }
     catch(e){ showLogin(); }
   }
-  function showLogin(){ $("login").hidden=false; $("app").hidden=true; $("pw").focus(); }
-  function showApp(){ $("login").hidden=true; $("app").hidden=false; boot(); }
+  function showLogin(){ $("login").hidden=false; $("app").hidden=true; $("mbar").hidden=true; $("btnLogout").hidden=true; window.scrollTo(0,0); $("pw").focus(); }
+  function showApp(){ $("login").hidden=true; $("app").hidden=false; $("mbar").hidden=false; $("btnLogout").hidden=false; window.scrollTo(0,0); boot(); }
+  $("btnLogout").onclick=async()=>{ await fetch("/api/login",{method:"DELETE"}).catch(()=>{}); $("pw").value=""; showLogin(); };
+  $("btnGenM").onclick=()=>$("btnGen").click();
+  const isMobile=()=>matchMedia("(max-width: 900px)").matches;
+  function toCard(){ if(isMobile()) $("card").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"}); }
   $("loginForm").addEventListener("submit", async e => {
     e.preventDefault(); $("pwErr").textContent="";
     const r = await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})}).catch(()=>null);
@@ -359,6 +395,7 @@ input[type=range]{accent-color:var(--red);width:100%}
       const t=$("thumb"); t.textContent=""; const i=new Image(); i.src=dataUrl; i.alt=""; t.append(i);
       $("dropTitle").textContent="Foto valt. Byt genom att klicka här";
       toast("Fotot är klart. Tryck Skapa kort.","");
+      updateTries();
       URL.revokeObjectURL(url);
     };
     im.onerror=()=>toast("Bilden kunde inte läsas. Prova en JPG eller PNG.","bad");
@@ -379,11 +416,17 @@ input[type=range]{accent-color:var(--red);width:100%}
     $("attempts").textContent = S.tries>0 ? `${S.tries} av ${MAX_TRIES} försök kvar för det här fotot` : "Inga försök kvar. Välj ett nytt foto.";
     $("genLabel").textContent = S.ai ? "Skapa igen" : "Skapa kort";
     $("btnGen").disabled = S.tries<=0 || left===0;
+    $("btnGenM").disabled = $("btnGen").disabled;
+    $("btnGenM").textContent = S.ai ? "Skapa igen" : "Skapa kort";
+    const mq=$("mq"); mq.textContent="";
+    if (left===0) mq.textContent="Dagens gräns är nådd";
+    else if (!S.photo) mq.textContent="Börja med att välja ett foto";
+    else { if (typeof left==="number"){ const b=document.createElement("b"); b.textContent=left; mq.append(b," kort kvar idag. "); } mq.append(S.tries+" försök kvar på fotot"); }
   }
   $("btnGen").onclick = async () => {
-    if (!S.photoB64){ toast("Välj eller ta ett foto först.","bad"); $("drop").focus(); return; }
+    if (!S.photoB64){ toast("Välj eller ta ett foto först.","bad"); $("drop").scrollIntoView({behavior:"smooth",block:"center"}); $("drop").focus({preventScroll:true}); return; }
     if (S.tries<=0) return;
-    $("card").classList.add("busy"); $("btnGen").disabled=true; toast("","");
+    $("card").classList.add("busy"); $("btnGen").disabled=true; $("btnGenM").disabled=true; toast("",""); toCard();
     let step=0; $("loadText").textContent=STEPS[0];
     const tick=setInterval(()=>{ step=Math.min(step+1,STEPS.length-1); $("loadText").textContent=STEPS[step]; },5000);
     try{
@@ -396,7 +439,7 @@ input[type=range]{accent-color:var(--red);width:100%}
       S.tries--;
       await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ S.ai=im; res(); }; im.onerror=rej; im.src=`data:${data.mime};base64,${data.image}`; });
       draw(); setExports(true);
-      toast("Kortet är klart.","ok");
+      toast("Kortet är klart. Spara eller dela det här under.","ok"); toCard();
     }catch(err){ toast(err.message||"Något gick fel. Försök igen.","bad"); }
     finally{ clearInterval(tick); $("card").classList.remove("busy"); updateTries(); }
   };
