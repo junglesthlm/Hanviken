@@ -9,7 +9,7 @@
 <link rel="icon" href="/crest.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,500;0,700;0,800;1,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,500;0,700;0,800;1,800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 <style>
 :root{
@@ -213,7 +213,7 @@ input[type=range]{accent-color:var(--red);width:100%}
       </div>
       <div class="row" style="margin-top:10px;grid-template-columns:1fr 88px">
         <label class="f">Position
-          <select id="pos"><option value="MV">Målvakt</option><option value="B">Back</option><option value="MF" selected>Mittfält</option><option value="A">Anfall</option></select>
+          <select id="pos"><option value="MV">Målvakt</option><option value="B">Försvarare</option><option value="MF" selected>Mittfältare</option><option value="A">Anfallare</option></select>
         </label>
         <label class="f">Nummer<input type="number" id="num" value="10" min="0" max="99"></label>
       </div>
@@ -281,6 +281,7 @@ input[type=range]{accent-color:var(--red);width:100%}
   const $ = id => document.getElementById(id);
   const MAX_TRIES = 3;
   let left = null, limit = null;
+  const POS_LABEL = { MV:"MÅLVAKT", B:"FÖRSVARARE", MF:"MITTFÄLTARE", A:"ANFALLARE" };
   const S = { photo:null, photoB64:null, photoMime:"image/jpeg", ai:null, crest:null, tries:MAX_TRIES,
               pose:"stand", scene:"arena", style:"klubb", stats:[78,84,72,81] };
   const LABELS = { MV:["Reflexer","Grepp","Utspark","Placering"], other:["Fart","Teknik","Skott","Passning"] };
@@ -415,10 +416,11 @@ input[type=range]{accent-color:var(--red);width:100%}
       if (!r.ok) throw new Error(data.error||"Något gick fel. Försök igen.");
       S.tries--;
       await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ S.ai=im; res(); }; im.onerror=rej; im.src=`data:${data.mime};base64,${data.image}`; });
-      await document.fonts.load('800 60px "Barlow Condensed"').catch(()=>{});
+      await Promise.all(['400 60px "DM Serif Display"','italic 400 60px "DM Serif Display"','600 20px "Geist"'].map(f=>document.fonts.load(f))).catch(()=>{});
       S.statsUsed=labels().map((l,i)=>({label:l,value:S.stats[i]}));
+      S.firstUsed=$("first").value.trim(); S.lastUsed=$("last").value.trim(); S.numUsed=String($("num").value||"").slice(0,2);
       S.teamUsed=$("team").value.trim(); S.seasonUsed=$("season").value.trim();
-      S.ovrUsed=overall(); S.posUsed=$("pos").selectedOptions[0].textContent.toUpperCase();
+      S.ovrUsed=overall(); S.posUsed=POS_LABEL[$("pos").value]||"";
       S.card=compose();
       const ci=$("cardImg"); ci.src=S.card.toDataURL("image/png"); ci.hidden=false; $("card").classList.add("has-art");
       draw(); setExports(true);
@@ -428,107 +430,97 @@ input[type=range]{accent-color:var(--red);width:100%}
   };
 
   function draw(){}
-  /* ---------- Statistiklist, ritas exakt av sidan ovanpå AI-bilden ---------- */
+  /* ---------- Lyxig grafik: champagneguld, elfenben, Bodoni och luftig typografi ---------- */
+  const IVORY="#F4EEE2", CHAMP="#C9A96E", CHAMP_HI="#E8D3A2", CHAMP_LO="#8C6E3C";
+  const SERIF='"DM Serif Display", Georgia, serif', SANS='"Geist", system-ui, sans-serif';
+  function champ(c,x0,y0,x1,y1){ const g=c.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,CHAMP_LO); g.addColorStop(.45,CHAMP_HI); g.addColorStop(.55,CHAMP); g.addColorStop(1,CHAMP_LO); return g; }
+  function spaced(c,px){ if ("letterSpacing" in c) c.letterSpacing=px+"px"; }
+  function fitFont(c,text,tpl,maxW,size){ let s=size; do{ c.font=tpl.replace("{s}",Math.round(s)); s-=1; }while(c.measureText(text).width>maxW && s>12); }
+
+  // Statistik: en ren rad med tunna linjer, inga paneler eller mätare
   function drawStats(c, W, H, stats){
-    const bx=W*0.08, bw=W*0.84, bh=H*0.088, by=H*0.85, r=bh*0.24, cw=bw/stats.length;
+    const x0=W*0.085, x1=W*0.915, top=H*0.86, bot=H*0.945, cw=(x1-x0)/stats.length;
     c.save();
-    c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=bh*0.35; c.shadowOffsetY=bh*0.08;
-    const bg=c.createLinearGradient(0,by,0,by+bh); bg.addColorStop(0,"rgba(28,20,22,.92)"); bg.addColorStop(1,"rgba(6,4,5,.94)");
-    c.fillStyle=bg; rrPath(c,bx,by,bw,bh,r); c.fill();
-    c.shadowColor="transparent";
-    // glansrand upptill
-    const gl=c.createLinearGradient(0,by,0,by+bh*0.45); gl.addColorStop(0,"rgba(255,255,255,.10)"); gl.addColorStop(1,"rgba(255,255,255,0)");
-    c.fillStyle=gl; rrPath(c,bx+2,by+2,bw-4,bh*0.45,r); c.fill();
-    const gold=c.createLinearGradient(bx,0,bx+bw,0); gold.addColorStop(0,"#8F6A22"); gold.addColorStop(.5,"#F6DC8E"); gold.addColorStop(1,"#8F6A22");
-    c.lineWidth=Math.max(2,W*0.0028); c.strokeStyle=gold; rrPath(c,bx,by,bw,bh,r); c.stroke();
+    const shade=c.createLinearGradient(0,H*0.8,0,H); shade.addColorStop(0,"rgba(5,3,4,0)"); shade.addColorStop(.45,"rgba(5,3,4,.82)"); shade.addColorStop(1,"rgba(5,3,4,.95)");
+    c.fillStyle=shade; c.fillRect(0,H*0.8,W,H*0.2);
+    const hl=w=>{ const g=c.createLinearGradient(x0,0,x1,0); g.addColorStop(0,"rgba(201,169,110,0)"); g.addColorStop(.15,"rgba(201,169,110,.9)"); g.addColorStop(.85,"rgba(201,169,110,.9)"); g.addColorStop(1,"rgba(201,169,110,0)"); return g; };
+    c.fillStyle=hl(); c.fillRect(x0,top,x1-x0,Math.max(1,W*0.0014));
     stats.forEach((s,i)=>{
-      const cx=bx+cw*i+cw/2;
-      if (i){ const dl=c.createLinearGradient(0,by+bh*0.18,0,by+bh*0.82); dl.addColorStop(0,"rgba(231,196,106,0)"); dl.addColorStop(.5,"rgba(231,196,106,.55)"); dl.addColorStop(1,"rgba(231,196,106,0)");
-        c.fillStyle=dl; c.fillRect(bx+cw*i-1,by+bh*0.18,Math.max(1.5,W*0.0018),bh*0.64); }
-      const vg=c.createLinearGradient(0,by+bh*0.12,0,by+bh*0.56); vg.addColorStop(0,"#FFFFFF"); vg.addColorStop(1,"#F3D99A");
-      c.fillStyle=vg; c.textAlign="center"; c.textBaseline="alphabetic";
-      c.font=`800 ${Math.round(bh*0.5)}px "Barlow Condensed"`; c.fillText(String(s.value),cx,by+bh*0.56);
-      c.fillStyle="#E7C46A"; c.font=`700 ${Math.round(bh*0.15)}px "Barlow Condensed"`;
-      if ("letterSpacing" in c) c.letterSpacing=`${Math.round(bh*0.015)}px`;
-      c.fillText(s.label.toUpperCase(),cx,by+bh*0.76);
-      if ("letterSpacing" in c) c.letterSpacing="0px";
-      // mätare
-      const mw=cw*0.52, mh=Math.max(3,bh*0.04), mx=cx-mw/2, my=by+bh*0.83;
-      c.fillStyle="rgba(255,255,255,.14)"; rrPath(c,mx,my,mw,mh,mh/2); c.fill();
-      const mg=c.createLinearGradient(mx,0,mx+mw,0); mg.addColorStop(0,"#E4022C"); mg.addColorStop(1,"#F6DC8E");
-      c.fillStyle=mg; rrPath(c,mx,my,Math.max(mh,mw*s.value/99),mh,mh/2); c.fill();
+      const cx=x0+cw*i+cw/2;
+      if (i){ c.fillStyle="rgba(201,169,110,.35)"; c.fillRect(x0+cw*i,top+H*0.018,Math.max(1,W*0.0012),bot-top-H*0.03); }
+      c.textAlign="center"; c.textBaseline="alphabetic";
+      c.fillStyle=IVORY; c.font=`400 ${Math.round(W*0.072)}px ${SERIF}`; c.fillText(String(s.value),cx,top+H*0.058);
+      c.fillStyle=CHAMP; c.font=`600 ${Math.round(W*0.02)}px ${SANS}`; spaced(c,W*0.006); c.fillText(s.label.toUpperCase(),cx,top+H*0.081); spaced(c,0);
     });
     c.restore();
   }
-  /* ---------- Betygssköld och klubbmärke i de övre hörnen ---------- */
-  function drawCorners(c, W, H, overall, posLabel, crest){
-    const m=W*0.07;
-    // Sköld uppe till vänster
-    const bw=W*0.2, bh=bw*1.18, bx=m, by=m;
-    const shield=()=>{ c.beginPath(); const r=bw*0.14;
-      c.moveTo(bx+r,by); c.lineTo(bx+bw-r,by); c.quadraticCurveTo(bx+bw,by,bx+bw,by+r);
-      c.lineTo(bx+bw,by+bh*0.66); c.quadraticCurveTo(bx+bw,by+bh*0.82,bx+bw/2,by+bh);
-      c.quadraticCurveTo(bx,by+bh*0.82,bx,by+bh*0.66); c.lineTo(bx,by+r); c.quadraticCurveTo(bx,by,bx+r,by); c.closePath(); };
-    c.save();
-    c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.03; c.shadowOffsetY=W*0.008;
-    const g=c.createLinearGradient(bx,by,bx+bw,by+bh); g.addColorStop(0,"#FFF1BC"); g.addColorStop(.35,"#E9C766"); g.addColorStop(.7,"#B8892E"); g.addColorStop(1,"#7A5A18");
-    shield(); c.fillStyle=g; c.fill();
-    c.shadowColor="transparent";
-    // glansrand
-    c.save(); shield(); c.clip(); const gl=c.createLinearGradient(0,by,0,by+bh*0.5); gl.addColorStop(0,"rgba(255,255,255,.55)"); gl.addColorStop(1,"rgba(255,255,255,0)");
-    c.fillStyle=gl; c.fillRect(bx,by,bw,bh*0.45); c.restore();
-    c.lineWidth=Math.max(2,W*0.004); c.strokeStyle="rgba(60,40,8,.65)"; shield(); c.stroke();
-    // inre linje
-    c.save(); c.translate(bx+bw/2,by+bh/2); c.scale(.86,.88); c.translate(-(bx+bw/2),-(by+bh/2));
-    c.lineWidth=Math.max(1,W*0.002); c.strokeStyle="rgba(255,248,220,.8)"; shield(); c.stroke(); c.restore();
-    c.fillStyle="#2B1D06"; c.textAlign="center"; c.textBaseline="alphabetic";
-    c.font=`800 ${Math.round(bw*0.56)}px "Barlow Condensed"`; c.fillText(String(overall),bx+bw/2,by+bh*0.56);
-    c.font=`700 ${Math.round(bw*0.135)}px "Barlow Condensed"`;
-    if ("letterSpacing" in c) c.letterSpacing=`${Math.round(bw*0.01)}px`;
-    c.fillText(posLabel,bx+bw/2,by+bh*0.74);
-    if ("letterSpacing" in c) c.letterSpacing="0px";
-    c.restore();
-    // Klubbmärke uppe till höger
-    if (crest){ const cs=W*0.25; c.save(); c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.03; c.shadowOffsetY=W*0.008;
-      c.drawImage(crest,W-m-cs+W*0.01,m-W*0.01,cs,cs); c.restore(); }
+
+  // Mörka övre hörn bakom emblem och klubbmärke
+  function shadeCorners(c, W, H){
+    const top=c.createLinearGradient(0,0,0,H*0.16); top.addColorStop(0,"rgba(5,3,4,.8)"); top.addColorStop(1,"rgba(5,3,4,0)");
+    c.fillStyle=top; c.fillRect(0,0,W,H*0.16);
+    const R=W*0.19;
+    [[W*0.14,W*0.14],[W*0.86,W*0.14]].forEach(([cx,cy])=>{
+      const g=c.createRadialGradient(cx,cy,0,cx,cy,R);
+      g.addColorStop(0,"rgba(5,3,4,.95)"); g.addColorStop(.6,"rgba(5,3,4,.7)"); g.addColorStop(1,"rgba(5,3,4,0)");
+      c.fillStyle=g; c.fillRect(cx-R,cy-R,R*2,R*2);
+    });
   }
-  /* ---------- Lag och säsong till höger, i linje med efternamnet ---------- */
+
+  // Emblem uppe till vänster: konturerad sköld, betyget i Bodoni
+  function drawCorners(c, W, H, overall, _pos, crest){
+    const m=W*0.085, bw=W*0.13, bh=bw*1.2, bx=m, by=m*0.95;
+    const shield=(k)=>{ const ix=bx+bw*(1-k)/2, iy=by+bh*(1-k)/2, w=bw*k, h=bh*k;
+      c.beginPath(); c.moveTo(ix,iy); c.lineTo(ix+w,iy); c.lineTo(ix+w,iy+h*0.62); c.quadraticCurveTo(ix+w,iy+h*0.84,ix+w/2,iy+h); c.quadraticCurveTo(ix,iy+h*0.84,ix,iy+h*0.62); c.closePath(); };
+    c.save();
+    shield(1); c.fillStyle="rgba(8,5,6,.55)"; c.fill();
+    c.lineWidth=Math.max(1.5,W*0.0026); c.strokeStyle=champ(c,bx,by,bx+bw,by+bh); shield(1); c.stroke();
+    c.lineWidth=Math.max(1,W*0.0012); c.strokeStyle="rgba(201,169,110,.55)"; shield(0.84); c.stroke();
+    c.textAlign="center"; c.textBaseline="alphabetic";
+    c.fillStyle=champ(c,0,by+bh*0.15,0,by+bh*0.62); c.font=`400 ${Math.round(bw*0.54)}px ${SERIF}`; c.fillText(String(overall),bx+bw/2,by+bh*0.6);
+    c.fillStyle=CHAMP; c.font=`600 ${Math.round(bw*0.11)}px ${SANS}`; spaced(c,bw*0.04); c.fillText("TOTAL",bx+bw/2+bw*0.02,by+bh*0.76); spaced(c,0);
+    c.restore();
+    if (crest){ const cs=W*0.2; c.save(); c.shadowColor="rgba(0,0,0,.55)"; c.shadowBlur=W*0.02; c.shadowOffsetY=W*0.006;
+      const iw=crest.naturalWidth||1, ih=crest.naturalHeight||1, k=Math.min(cs/iw,cs/ih), dw=iw*k, dh=ih*k;
+      c.drawImage(crest,W-m-dw,m,dw,dh); c.restore(); }
+  }
+
+  // Lag och säsong till höger, baslinjer delas med förnamn och efternamn
+  const NAME_BASE=0.795, UPPER_GAP=0.088;
   function drawTeam(c, W, H, team, season){
-    if (!team && !season) return;
-    const x=W-W*0.085, base=H*0.78;
-    c.save(); c.textAlign="right"; c.textBaseline="alphabetic";
-    c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.02;
-    if (team){
-      const g=c.createLinearGradient(0,base-W*0.09,0,base); g.addColorStop(0,"#FFFFFF"); g.addColorStop(1,"#F3D99A");
-      c.fillStyle=g; c.font=`800 ${Math.round(W*0.1)}px "Barlow Condensed"`; c.fillText(team.toUpperCase(),x,base);
-    }
-    if (season){
-      c.fillStyle="#E7C46A"; c.font=`700 ${Math.round(W*0.036)}px "Barlow Condensed"`;
-      if ("letterSpacing" in c) c.letterSpacing=`${Math.round(W*0.004)}px`;
-      c.fillText(("Säsong "+season).toUpperCase(),x,team?base-W*0.1:base);
-      if ("letterSpacing" in c) c.letterSpacing="0px";
-    }
+    const x=W*0.915, base=H*NAME_BASE, upper=base-W*UPPER_GAP;
+    c.save(); c.textAlign="right"; c.textBaseline="alphabetic"; c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=W*0.018;
+    if (team){ c.fillStyle=IVORY; fitFont(c,team.toUpperCase(),`400 {s}px ${SERIF}`,W*0.3,W*0.08); spaced(c,W*0.002); c.fillText(team.toUpperCase(),x,base); spaced(c,0); }
+    if (season){ c.fillStyle=CHAMP; c.font=`600 ${Math.round(W*0.022)}px ${SANS}`; spaced(c,W*0.007); c.fillText(("Säsong "+season).toUpperCase(),x,upper); spaced(c,0); }
     c.restore();
   }
-  /* ---------- Jämn guldram runt hela kortet ---------- */
-  function drawFrame(c, W, H){
-    const t=Math.round(W*0.034), R=W*0.05, ri=R*0.6;
-    const g=c.createLinearGradient(0,0,W,H);
-    g.addColorStop(0,"#7A5A18"); g.addColorStop(.18,"#E9C766"); g.addColorStop(.32,"#FFF1BC"); g.addColorStop(.5,"#C99A36");
-    g.addColorStop(.68,"#F6DC8E"); g.addColorStop(.84,"#A97F27"); g.addColorStop(1,"#6E5014");
-    c.save();
-    // ramen = yttre rundad rektangel minus inre
-    c.beginPath(); rrSub(c,0,0,W,H,R); rrSub(c,t,t,W-2*t,H-2*t,ri,true);
-    c.fillStyle=g; c.fill("evenodd");
-    // fint glitter i ramen
-    c.clip("evenodd");
-    let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
-    for (let i=0;i<Math.round(W*H/450);i++){ c.globalAlpha=.25+rnd()*.6; c.fillStyle=rnd()<.6?"#FFFFFF":"#FFF2C2"; const s=W*0.0012*(1+rnd()*1.5); c.fillRect(rnd()*W,rnd()*H,s,s); }
+
+  // Nummer, position och namn till vänster
+  function drawNames(c, W, H, first, last, num, posLabel){
+    const x=W*0.085, base=H*NAME_BASE, upper=base-W*UPPER_GAP;
+    c.save(); c.textAlign="left"; c.textBaseline="alphabetic"; c.shadowColor="rgba(0,0,0,.65)"; c.shadowBlur=W*0.018;
+    const L=(last||"").toUpperCase();
+    c.fillStyle=IVORY; fitFont(c,L,`400 {s}px ${SERIF}`,W*0.34,W*0.08); spaced(c,W*0.003); c.fillText(L,x,base); spaced(c,0);
+    c.fillStyle=IVORY; fitFont(c,first||"",`italic 400 {s}px ${SERIF}`,W*0.34,W*0.058); c.fillText(first||"",x,upper);
+    c.fillStyle=CHAMP; c.font=`600 ${Math.round(W*0.022)}px ${SANS}`; spaced(c,W*0.007); c.fillText(posLabel,x+W*0.003,upper-W*0.075); spaced(c,0);
+    c.shadowColor="transparent";
+    const ly=upper-W*0.11; const lg=c.createLinearGradient(x,0,x+W*0.26,0); lg.addColorStop(0,"rgba(201,169,110,.9)"); lg.addColorStop(1,"rgba(201,169,110,0)");
+    c.fillStyle=lg; c.fillRect(x,ly,W*0.26,Math.max(1,W*0.0014));
+    if (num){ c.font=`400 ${Math.round(W*0.16)}px ${SERIF}`; c.fillStyle=champ(c,0,ly-W*0.15,0,ly); c.shadowColor="rgba(0,0,0,.55)"; c.shadowBlur=W*0.015; c.fillText(num,x-W*0.004,ly-W*0.022); }
     c.restore();
-    // skuggkant och ljus innerlinje
-    c.save(); c.lineWidth=Math.max(2,W*0.003);
-    c.strokeStyle="rgba(0,0,0,.55)"; rrPath(c,t,t,W-2*t,H-2*t,ri); c.stroke();
-    c.strokeStyle="rgba(255,244,200,.85)"; c.lineWidth=Math.max(1,W*0.0015); rrPath(c,t+W*0.006,t+W*0.006,W-2*t-W*0.012,H-2*t-W*0.012,ri*0.85); c.stroke();
+  }
+
+  // Ram: matt svart lack med dubbla champagnelinjer och små hörnmarkeringar
+  function drawFrame(c, W, H){
+    const t=Math.round(W*0.03), R=W*0.045, ri=R*0.55;
+    c.save();
+    c.beginPath(); rrSub(c,0,0,W,H,R); rrSub(c,t,t,W-2*t,H-2*t,ri,true);
+    const lac=c.createLinearGradient(0,0,W,H); lac.addColorStop(0,"#151112"); lac.addColorStop(.5,"#0A0809"); lac.addColorStop(1,"#141011");
+    c.fillStyle=lac; c.fill("evenodd");
+    c.restore();
+    c.save();
+    c.lineWidth=Math.max(1.2,W*0.0022); c.strokeStyle=champ(c,0,0,W,H); rrPath(c,W*0.009,W*0.009,W-W*0.018,H-W*0.018,R*0.85); c.stroke();
+    c.lineWidth=Math.max(1,W*0.0014); c.strokeStyle="rgba(201,169,110,.8)"; rrPath(c,t,t,W-2*t,H-2*t,ri); c.stroke();
     c.restore();
   }
   function rrSub(c,x,y,w,h,r,ccw){ r=Math.min(r,h/2,w/2);
@@ -580,10 +572,12 @@ input[type=range]{accent-color:var(--red);width:100%}
     // rundade hörn, bilden utfallande, sedan statistik och jämn ram
     x.save(); x.beginPath(); rrSub(x,0,0,c.width,c.height,c.width*0.05); x.clip();
     x.drawImage(S.ai,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,c.width,c.height);
+    shadeCorners(x,c.width,c.height);
     x.restore();
     drawStats(x,c.width,c.height,S.statsUsed);
     drawCorners(x,c.width,c.height,S.ovrUsed,S.posUsed,S.crest);
     drawTeam(x,c.width,c.height,S.teamUsed,S.seasonUsed);
+    drawNames(x,c.width,c.height,S.firstUsed,S.lastUsed,S.numUsed,S.posUsed);
     drawFrame(x,c.width,c.height);
     return c;
   }
