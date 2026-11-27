@@ -418,7 +418,10 @@ input[type=range]{accent-color:var(--red);width:100%}
       if (!r.ok) throw new Error(data.error||"Något gick fel. Försök igen.");
       S.tries--;
       await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ S.ai=im; res(); }; im.onerror=rej; im.src=`data:${data.mime};base64,${data.image}`; });
-      const ci=$("cardImg"); ci.src=S.ai.src; ci.hidden=false; $("card").classList.add("has-art");
+      await document.fonts.load('800 60px "Barlow Condensed"').catch(()=>{});
+      S.statsUsed=labels().map((l,i)=>({label:l,value:S.stats[i]}));
+      S.card=compose();
+      const ci=$("cardImg"); ci.src=S.card.toDataURL("image/png"); ci.hidden=false; $("card").classList.add("has-art");
       draw(); setExports(true);
       toast("Kortet är klart. Spara eller dela det här under.","ok"); toCard();
     }catch(err){ toast(err.message||"Något gick fel. Försök igen.","bad"); }
@@ -426,6 +429,63 @@ input[type=range]{accent-color:var(--red);width:100%}
   };
 
   function draw(){}
+  /* ---------- Statistiklist, ritas exakt av sidan ovanpå AI-bilden ---------- */
+  function drawStats(c, W, H, stats){
+    const bx=W*0.08, bw=W*0.84, bh=H*0.088, by=H*0.85, r=bh*0.24, cw=bw/stats.length;
+    c.save();
+    c.shadowColor="rgba(0,0,0,.6)"; c.shadowBlur=bh*0.35; c.shadowOffsetY=bh*0.08;
+    const bg=c.createLinearGradient(0,by,0,by+bh); bg.addColorStop(0,"rgba(28,20,22,.92)"); bg.addColorStop(1,"rgba(6,4,5,.94)");
+    c.fillStyle=bg; rrPath(c,bx,by,bw,bh,r); c.fill();
+    c.shadowColor="transparent";
+    // glansrand upptill
+    const gl=c.createLinearGradient(0,by,0,by+bh*0.45); gl.addColorStop(0,"rgba(255,255,255,.10)"); gl.addColorStop(1,"rgba(255,255,255,0)");
+    c.fillStyle=gl; rrPath(c,bx+2,by+2,bw-4,bh*0.45,r); c.fill();
+    const gold=c.createLinearGradient(bx,0,bx+bw,0); gold.addColorStop(0,"#8F6A22"); gold.addColorStop(.5,"#F6DC8E"); gold.addColorStop(1,"#8F6A22");
+    c.lineWidth=Math.max(2,W*0.0028); c.strokeStyle=gold; rrPath(c,bx,by,bw,bh,r); c.stroke();
+    stats.forEach((s,i)=>{
+      const cx=bx+cw*i+cw/2;
+      if (i){ const dl=c.createLinearGradient(0,by+bh*0.18,0,by+bh*0.82); dl.addColorStop(0,"rgba(231,196,106,0)"); dl.addColorStop(.5,"rgba(231,196,106,.55)"); dl.addColorStop(1,"rgba(231,196,106,0)");
+        c.fillStyle=dl; c.fillRect(bx+cw*i-1,by+bh*0.18,Math.max(1.5,W*0.0018),bh*0.64); }
+      const vg=c.createLinearGradient(0,by+bh*0.12,0,by+bh*0.56); vg.addColorStop(0,"#FFFFFF"); vg.addColorStop(1,"#F3D99A");
+      c.fillStyle=vg; c.textAlign="center"; c.textBaseline="alphabetic";
+      c.font=`800 ${Math.round(bh*0.5)}px "Barlow Condensed"`; c.fillText(String(s.value),cx,by+bh*0.56);
+      c.fillStyle="#E7C46A"; c.font=`700 ${Math.round(bh*0.15)}px "Barlow Condensed"`;
+      if ("letterSpacing" in c) c.letterSpacing=`${Math.round(bh*0.015)}px`;
+      c.fillText(s.label.toUpperCase(),cx,by+bh*0.76);
+      if ("letterSpacing" in c) c.letterSpacing="0px";
+      // mätare
+      const mw=cw*0.52, mh=Math.max(3,bh*0.04), mx=cx-mw/2, my=by+bh*0.83;
+      c.fillStyle="rgba(255,255,255,.14)"; rrPath(c,mx,my,mw,mh,mh/2); c.fill();
+      const mg=c.createLinearGradient(mx,0,mx+mw,0); mg.addColorStop(0,"#E4022C"); mg.addColorStop(1,"#F6DC8E");
+      c.fillStyle=mg; rrPath(c,mx,my,Math.max(mh,mw*s.value/99),mh,mh/2); c.fill();
+    });
+    c.restore();
+  }
+  /* ---------- Jämn guldram runt hela kortet ---------- */
+  function drawFrame(c, W, H){
+    const t=Math.round(W*0.034), R=W*0.05, ri=R*0.6;
+    const g=c.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,"#7A5A18"); g.addColorStop(.18,"#E9C766"); g.addColorStop(.32,"#FFF1BC"); g.addColorStop(.5,"#C99A36");
+    g.addColorStop(.68,"#F6DC8E"); g.addColorStop(.84,"#A97F27"); g.addColorStop(1,"#6E5014");
+    c.save();
+    // ramen = yttre rundad rektangel minus inre
+    c.beginPath(); rrSub(c,0,0,W,H,R); rrSub(c,t,t,W-2*t,H-2*t,ri,true);
+    c.fillStyle=g; c.fill("evenodd");
+    // fint glitter i ramen
+    c.clip("evenodd");
+    let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
+    for (let i=0;i<Math.round(W*H/450);i++){ c.globalAlpha=.25+rnd()*.6; c.fillStyle=rnd()<.6?"#FFFFFF":"#FFF2C2"; const s=W*0.0012*(1+rnd()*1.5); c.fillRect(rnd()*W,rnd()*H,s,s); }
+    c.restore();
+    // skuggkant och ljus innerlinje
+    c.save(); c.lineWidth=Math.max(2,W*0.003);
+    c.strokeStyle="rgba(0,0,0,.55)"; rrPath(c,t,t,W-2*t,H-2*t,ri); c.stroke();
+    c.strokeStyle="rgba(255,244,200,.85)"; c.lineWidth=Math.max(1,W*0.0015); rrPath(c,t+W*0.006,t+W*0.006,W-2*t-W*0.012,H-2*t-W*0.012,ri*0.85); c.stroke();
+    c.restore();
+  }
+  function rrSub(c,x,y,w,h,r,ccw){ r=Math.min(r,h/2,w/2);
+    if(!ccw){ c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+    else { c.moveTo(x+r,y); c.arcTo(x,y,x,y+h,r); c.arcTo(x,y+h,x+w,y+h,r); c.arcTo(x+w,y+h,x+w,y,r); c.arcTo(x+w,y,x,y,r); c.closePath(); } }
+  function rrPath(c,x,y,w,h,r){ r=Math.min(r,h/2,w/2); c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 
   /* ---------- Lutning ---------- */
   const card=$("card");
@@ -462,12 +522,21 @@ input[type=range]{accent-color:var(--red);width:100%}
 
   /* ---------- Export ---------- */
   function setExports(on){ document.querySelectorAll("[data-fmt]").forEach(b=>b.disabled=!on); $("btnShare").disabled=!on; }
-  function exportCanvas(){
+  // Beskär AI-bilden till kortformat 5:7 och lägg på statistiklisten
+  function compose(){
     const iw=S.ai.naturalWidth, ih=S.ai.naturalHeight, r=5/7;
     let sw=iw, sh=iw/r; if (sh>ih){ sh=ih; sw=ih*r; }
     const c=document.createElement("canvas"); c.width=Math.round(sw); c.height=Math.round(sh);
-    c.getContext("2d").drawImage(S.ai,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,c.width,c.height); return c;
+    const x=c.getContext("2d");
+    // rundade hörn, bilden utfallande, sedan statistik och jämn ram
+    x.save(); x.beginPath(); rrSub(x,0,0,c.width,c.height,c.width*0.05); x.clip();
+    x.drawImage(S.ai,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,c.width,c.height);
+    x.restore();
+    drawStats(x,c.width,c.height,S.statsUsed);
+    drawFrame(x,c.width,c.height);
+    return c;
   }
+  function exportCanvas(){ return S.card; }
   const blobOf=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
   function fname(ext){
     const n=[$("first").value,$("last").value].join("-").toLowerCase().replace(/[åä]/g,"a").replace(/ö/g,"o").replace(/[^a-z0-9-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
