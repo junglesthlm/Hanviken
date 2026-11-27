@@ -7,7 +7,8 @@ const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TO
 const BUDGET = Number(process.env.DAILY_BUDGET_SEK || 100);
 // Ungefärligt pris per bild med Gemini Flash inklusive marginal. Justera vid behov.
 const COST = Number(process.env.COST_PER_IMAGE_SEK || 0.5);
-export const DAILY_LIMIT = Math.max(0, Math.floor(BUDGET / COST));
+const PASSES = process.env.FACE_PASS === "off" ? 1 : 2;
+export const DAILY_LIMIT = Math.max(0, Math.floor(BUDGET / (COST * PASSES)));
 
 function today() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
