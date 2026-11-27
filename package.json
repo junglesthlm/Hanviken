@@ -1,0 +1,6 @@
+{
+  "name": "hanviken-spelarkort",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
