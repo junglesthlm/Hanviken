@@ -27,7 +27,9 @@
 [hidden]{display:none!important}
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *,*::before,*::after{box-sizing:inherit}
-html,body{margin:0}
+html,body{margin:0;overflow-x:hidden}
+@supports (overflow-x:clip){html,body{overflow-x:clip}}
+img,canvas{max-width:100%}
 body{background:var(--bg);color:var(--text);font:14.5px/1.55 var(--ui);min-height:100vh;-webkit-font-smoothing:antialiased;
   background-image:radial-gradient(1200px 600px at 75% -10%,rgba(228,2,44,.10),transparent 60%)}
 button,input,select{font:inherit;color:inherit}
@@ -61,7 +63,14 @@ footer{display:flex;flex-direction:column;align-items:center;gap:18px;padding:28
 /* App */
 main{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:clamp(20px,3vw,44px);padding:clamp(16px,3vw,32px) clamp(16px,4vw,40px);max-width:1320px;margin:0 auto}
 @media (max-width:900px){
-  main{grid-template-columns:1fr;padding-bottom:120px}
+  main{grid-template-columns:minmax(0,1fr);padding-bottom:120px}
+  .panel,.stage,.actions,.halo,.card-wrap{min-width:0;max-width:100%}
+  .halo::before{inset:6% 0 -4%}
+  .exports{gap:6px}
+  .exports .btn{padding:10px 6px;font-size:13.5px}
+  .top{gap:10px}
+  .top-right{flex:none}
+  .legal{font-size:12px;padding:0 4px}
   .stage{position:static;padding-top:8px}
   .halo,.actions{width:100%}
   .actions #btnGen{display:none}
@@ -78,7 +87,8 @@ main{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:clamp(20px,3
     background:rgba(9,9,11,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
   .mbar .mq{flex:1;font-size:12.5px;color:var(--muted);line-height:1.3}
   .mbar .mq b{color:var(--text);font-weight:600}
-  .mbar .btn{flex:none;min-width:150px}
+  .mbar .btn{flex:none;min-width:0;padding:12px 18px}
+  .mbar .mq{min-width:0}
 }
 .logout{background:none;border:0;color:var(--muted);font-size:12.5px;cursor:pointer;padding:6px 8px;border-radius:8px}
 .logout:hover{color:var(--text)}
@@ -150,7 +160,7 @@ input[type=range]{accent-color:var(--red);width:100%}
 
 .actions{width:min(440px,92vw);display:flex;flex-direction:column;gap:10px}
 .exports{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.meta{display:flex;justify-content:space-between;font-size:12px;color:var(--faint)}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;color:var(--faint)}
 .quota{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted);background:var(--s1);border:1px solid var(--line);border-radius:999px;padding:7px 14px}
 .quota b{color:var(--text);font-weight:600}
 .quota .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
