@@ -2,11 +2,13 @@ import { isAuthed } from "./_auth.js";
 import { CREST_B64 } from "./_crest.js";
 import { quotaConfigured, reserve, release } from "./_quota.js";
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 120 };
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-image";
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-const MAX_B64 = 6_000_000;
+const MAX_B64 = 8_000_000;
+// Andra passet byter in det riktiga ansiktet i hela kortet. Stäng av med FACE_PASS=off.
+const FACE_PASS = process.env.FACE_PASS !== "off";
 const MIMES = ["image/jpeg", "image/png", "image/webp"];
 
 const POS = { MV: "MÅLVAKT", B: "BACK", MF: "MITTFÄLT", A: "ANFALLARE" };
@@ -35,29 +37,19 @@ function readPlayer(p = {}) {
   };
 }
 
-const ACTIONS = [
-  "dribbling at full speed with the ball close to the right foot, body leaning forward, arms out for balance",
-  "striking a powerful shot, kicking leg swung back just before contact with the ball, standing leg planted, arms wide",
-  "a sharp cut with the ball, changing direction, low centre of gravity, eyes up",
-  "controlling a high ball on the chest, arms spread, ball just leaving the chest",
-  "a volley in mid-air, one leg extended toward the ball, the other bent beneath",
-];
-
 function prompt(pl) {
-  // Ny actionpose vid varje försök ger variation när man skapar igen
-  const action = ACTIONS[Math.floor(Math.random() * ACTIONS.length)];
   return [
     "Design a complete, premium football trading card as one finished vertical image, featuring the young player from Image 1. Super realistic, high-end, glossy, like a limited-edition collector card.",
     "IDENTITY IS THE MOST IMPORTANT RULE. Image 1 is a real photograph of the player and must be used as the exact reference for the person. Reproduce this exact child as faithfully as possible in every depiction on the card: the same face shape, eyes, eye colour, eyebrows, nose, mouth, teeth, ears, freckles or marks, skin tone, hair colour, hair length and hairstyle, and the same age and body build. Do not beautify, idealise, age up, slim down or change any facial feature, and do not replace the child with a generic or similar-looking person. Family and teammates must instantly recognise exactly who it is.",
     "KIT: Hanvikens SK home kit by adidas: red short-sleeve football shirt with the three white adidas stripes on the shoulders, white sleeve cuffs and white collar trim, a small adidas performance logo on the right chest, and the club crest from Image 2 reproduced accurately on the left chest. Red adidas shorts with white trim and three white stripes, white socks, football boots.",
     `NUMBER ON KIT: the shirt number "${pl.num}" in white on the front of the shirt below the chest, and small on the left leg of the shorts.`,
-    `COMPOSITION: in the foreground and centre, the player in full colour, full body from head to boots, captured mid-action like a professional match photo: ${action}. Real football action with a match ball, natural athletic body mechanics, slight motion in the hair and kit, frozen with a fast shutter, sharply lit with a rim light. The face is clearly visible and turned enough toward the camera to be recognisable. Behind the player, two large atmospheric portraits of the same child rendered in a dark red duotone, partly blending into the background: on the upper left a side profile with a passionate goal-celebration shout, on the right a focused, determined look into the camera. The portraits must clearly be the same child as Image 1.`,
+    "COMPOSITION: in the foreground and centre, the player in full colour, full body from head to boots, in a strong confident pose, sharply lit with a rim light. The face looks toward the camera and is clearly visible. Behind the player, two large atmospheric portraits of the same child rendered in a dark red duotone, partly blending into the background: on the left a side profile with a passionate goal-celebration shout, on the right a focused, determined look into the camera. Place both portraits lower on the card: the top of their heads at about 20 to 24 percent from the top edge, so the top corners stay free. The portraits must clearly be the same child as Image 1.",
     "BACKGROUND: very dark, near-black with deep crimson tones and subtle patterns: fine diagonal pinstripes, halftone dots and rough painted brush textures, faint gold glitter sparkles, a soft spotlight glow behind the player.",
     "GRAPHIC ELEMENTS AND TEXT, spelled exactly as written inside the quotes and nothing else:",
-    `Top left: a gold badge with the overall rating "${pl.overall}" large and "${pl.pos}" small below it.`,
-    "Top right: the club crest from Image 2.",
+    "TOP CORNERS: the top-left and top-right corners, each about 30 percent of the width and 22 percent of the height, must be plain dark background with no faces, text or graphics, because a rating badge and the club crest are added there afterwards.",
     `Left side above the name: the shirt number "${pl.num}" as a large elegant outlined number graphic, with a thin white line under it.`,
-    `Lower left: the first name "${pl.first}" in a refined serif, and below it the last name "${pl.last}" large and bold.`,
+    `Lower left: the first name "${pl.first}" in a refined serif, and below it the last name "${pl.last}" large and bold, with the baseline of the last name at about 78 percent from the top edge.`,
+    "LOWER RIGHT: the area on the right side between 66 and 82 percent from the top, about 32 percent of the width, must be plain dark background with no text or graphics, because the team and season are added there afterwards.",
     "BOTTOM AREA: keep the bottom 17 percent of the image as a calm, dark, softly lit area with no text, no numbers and no graphics, because a stats bar will be placed there afterwards. The player's boots may stand just above this area.",
     "EDGES: no border, no frame and no rounded corners. The dark background must run all the way to every edge of the image, because an even gold frame is added afterwards. Keep about 7 percent margin on all four sides free of text and important details.",
     "Do not add any other text, letters, numbers, watermarks or logos than those listed. Wholesome and age-appropriate.",
@@ -89,24 +81,51 @@ export default async function handler(req, res) {
     return res.status(status).json({ ...payload, remaining });
   };
 
-  const body = {
-    contents: [{
-      role: "user",
-      parts: [
-        { text: prompt(pl) },
-        { text: "Image 1, a real photograph of the player. Use this exact person:" },
-        { inlineData: { mimeType: mime, data: photo } },
-        { text: "Copy the child's real face and hair from Image 1 exactly. Likeness matters more than anything else on the card." },
-        { text: "Image 2, the club crest:" },
-        { inlineData: { mimeType: "image/png", data: CREST_B64 } },
-      ],
-    }],
-    generationConfig: {
-      responseModalities: ["IMAGE"],
-      imageConfig: { aspectRatio: "3:4" },
-    },
-  };
+  const crestParts = [
+    { text: "Image 2, the club crest:" },
+    { inlineData: { mimeType: "image/png", data: CREST_B64 } },
+  ];
 
+  // Pass 1: hela kortet
+  const first = await gemini([
+    { text: "Image 1, a real photograph of the player. Use this exact person:" },
+    { inlineData: { mimeType: mime, data: photo } },
+    { text: "Copy the child's real face and hair from Image 1 exactly. Likeness matters more than anything else on the card." },
+    ...crestParts,
+    { text: prompt(pl) },
+  ]);
+  if (!first.ok) return refund(first.status, { error: first.error });
+
+  let out = first.img;
+
+  // Pass 2: ansiktet från fotot in i kortet, allt annat orört
+  if (FACE_PASS) {
+    const second = await gemini([
+      { text: "Image A, the finished trading card:" },
+      { inlineData: { mimeType: out.mimeType, data: out.data } },
+      { text: "Image B, a real photograph of the child:" },
+      { inlineData: { mimeType: mime, data: photo } },
+      { text: FACE_PROMPT },
+    ]);
+    if (second.ok) out = second.img;
+    else console.warn("Face pass failed, using first pass", second.status);
+  }
+
+  return res.status(200).json({ image: out.data, mime: out.mimeType, remaining });
+}
+
+const FACE_PROMPT = [
+  "Edit Image A. Replace the face and hair of the child in every depiction on the card, the full-colour player and both large background portraits, with the exact real face and hair of the child in Image B.",
+  "Match Image B precisely: face shape, jawline, cheeks, eyes and eye colour, eyelids, eyebrows, nose, lips, teeth, ears, skin tone and texture, freckles or marks, hair colour, hair texture, hair length, fringe and parting. Same age.",
+  "Adapt only the head angle, expression and lighting to each depiction so that it blends naturally: the background portraits keep their dark red duotone and their expressions, the shouting profile and the determined look.",
+  "Do not beautify or idealise. Do not change anything else: keep the background, kit, crest, number, pose, body, all text and graphics, the layout and the image size exactly as in Image A.",
+].join(" ");
+
+async function gemini(parts) {
+  const body = {
+    contents: [{ role: "user", parts }],
+    generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "3:4" } },
+  };
   let r, data;
   try {
     r = await fetch(ENDPOINT, {
@@ -117,25 +136,20 @@ export default async function handler(req, res) {
     data = await r.json().catch(() => ({}));
   } catch (e) {
     console.error("Gemini network error", e);
-    return refund(502, { error: "AI-tjänsten gick inte att nå. Försök igen om en stund." });
+    return { ok: false, status: 502, error: "AI-tjänsten gick inte att nå. Försök igen om en stund." };
   }
-
   if (!r.ok) {
     console.error("Gemini error", r.status, JSON.stringify(data).slice(0, 800));
-    const msg = r.status === 429
+    return { ok: false, status: 502, error: r.status === 429
       ? "Många kort skapas just nu. Vänta en minut och försök igen."
-      : "AI-tjänsten svarade med ett fel. Försök igen om en stund.";
-    return refund(502, { error: msg });
+      : "AI-tjänsten svarade med ett fel. Försök igen om en stund." };
   }
-
   const cand = data?.candidates?.[0];
   const part = (cand?.content?.parts || []).find((p) => p.inlineData || p.inline_data);
   if (!part) {
     console.warn("No image", cand?.finishReason, data?.promptFeedback?.blockReason);
-    return refund(422, {
-      error: "AI:n kunde inte skapa en bild av det här fotot. Prova ett foto där hela spelaren syns tydligt.",
-    });
+    return { ok: false, status: 422, error: "AI:n kunde inte skapa en bild av det här fotot. Prova ett foto där ansiktet syns tydligt." };
   }
   const img = part.inlineData || part.inline_data;
-  return res.status(200).json({ image: img.data, mime: img.mimeType || img.mime_type || "image/png", remaining });
+  return { ok: true, img: { data: img.data, mimeType: img.mimeType || img.mime_type || "image/png" } };
 }
